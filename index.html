@@ -109,20 +109,127 @@ const buildSaturn = s => () => { const m=new Map(), R=5*s, B=Math.ceil(10.5*s);
     for(let y=-Math.ceil(R);y<=Math.ceil(R);y++) if(d*d+y*y<=R*R){ const band=Math.floor((y+40)/Math.max(1,Math.round(1.5*s)))%3; put(m,x,y,z,['giallo','arancio','pasta'][band]); }
     if(d>=7.2*s && d<=10.2*s) put(m,x,0,z, d<8.6*s?'lilla':'azzurro'); }
   return [...m.values()]; };
-const LEVELS = [
-  {name:'Uovo',             build:buildEgg(1),        sizes:[20,30,40], link:0, groups:[2]},
-  {name:'Cuore',            build:buildHeart(6),      sizes:[20,30,40,50], link:0, groups:[2]},
-  {name:'Fungo',            build:buildMushroom(1),   sizes:[30,40,50], link:0.15, groups:[2]},
-  {name:'Mostro',           build:buildMonster(1),    sizes:[30,40,50,60,70,80], link:0.22, groups:[2]},
-  {name:'Ciambella',        build:buildDonut(1),      sizes:[30,40,50,60], link:0.25, groups:[2]},
-  {name:'Casetta',          build:buildHouse(1),      sizes:[30,40,50,60,70], link:0.28, groups:[2,3]},
-  {name:'Albero di Natale', build:buildTree(1.5),       sizes:[30,40,50,60,70], link:0.3, groups:[2,3]},
-  {name:'Razzo',            build:buildRocket(1.6),     sizes:[40,50,60,70,80], link:0.3, groups:[2,2,3]},
-  {name:'Cubo arcobaleno',  build:buildCube(5),       sizes:[40,50,60,70,80], link:0.32, groups:[2,2,3]},
-  {name:'Saturno',          build:buildSaturn(1.3),     sizes:[40,50,60,70,80], link:0.35, groups:[2,3]},
-  {name:'Mostro gigante',   build:buildMonster(1.4),  sizes:[50,60,70,80], link:0.4, groups:[2,3,3]},
-  {name:'Uovo gigante',     build:buildEgg(1.6),      sizes:[60,70,80], link:0.4, groups:[2,3,3]},
+/* ---------- Nuove forme ---------- */
+const buildPyramid = s => () => { const m=new Map(), H=Math.round(7*s);
+  for(let y=0;y<=H;y++){ const w=H-y; for(let x=-w;x<=w;x++) for(let z=-w;z<=w;z++) put(m,x,y,z,''); }
+  strataFill(m,'pasta',2,2);
+  for(let y=0;y<Math.round(2.4*s);y++) for(let x=-1;x<=1;x++){ const z=H-y; if(m.has(K(x,y,z))) m.get(K(x,y,z)).c='marrone'; }
+  return [...m.values()]; };
+const buildGem = s => () => { const m=new Map(), R=Math.round(7*s), pal=['azzurro','blu','viola','lilla','rosa'];
+  for(let x=-R;x<=R;x++) for(let y=-R;y<=R;y++) for(let z=-R;z<=R;z++) if(Math.abs(x)+Math.abs(y)*0.75+Math.abs(z)<=R) put(m,x,y,z,'');
+  const d=surfaceDepth(m); for(const [k,c] of m) c.c=pal[Math.floor(d.get(k)/Math.max(1,Math.round(1.4*s)))%pal.length];
+  return [...m.values()]; };
+const buildSnowman = s => () => { const m=new Map();
+  const ball=(cy,r)=>{ const R=Math.ceil(r); for(let x=-R;x<=R;x++) for(let y=-R;y<=R;y++) for(let z=-R;z<=R;z++) if(x*x+y*y+z*z<=r*r) put(m,x,cy+y,z,'bianco'); };
+  const r1=5*s, r2=3.6*s, r3=2.6*s, y1=Math.round(r1), y2=Math.round(2*r1+r2*0.8), y3=Math.round(2*r1+1.6*r2+r3*0.8);
+  ball(y1,r1); ball(y2,r2); ball(y3,r3);
+  for(const c of m.values()) if(!isSurf(m,c)) c.c = STRATA[Math.floor((c.y+400)/Math.max(1,Math.round(2*s)))%STRATA.length];
+  const front=(x,y)=>{ let zf=null; for(let z=20;z>=-20;z--) if(m.has(K(x,y,z))){ zf=z; break; } return zf; };
+  for(const ex of [-1,1]){ const x=Math.round(ex*r3*0.4), y=y3+Math.round(r3*0.3), z=front(x,y); if(z!==null) put(m,x,y,z,'nero'); }
+  { const y=y3, z=front(0,y); if(z!==null) for(let k=1;k<=Math.max(2,Math.round(1.6*s));k++) put(m,0,y,z+k,'arancio'); }
+  for(const dy of [-0.4,0,0.4]){ const y=y2+Math.round(dy*r2), z=front(0,y); if(z!==null) put(m,0,y,z,'nero'); }
+  const hy=y3+Math.ceil(r3)-1, hr=Math.round(r3*0.9);
+  for(let x=-hr-1;x<=hr+1;x++) for(let z=-hr-1;z<=hr+1;z++) if(x*x+z*z<=(hr+1)**2) put(m,x,hy,z,'nero');
+  for(let y=hy+1;y<=hy+Math.round(2.4*s);y++) for(let x=-hr;x<=hr;x++) for(let z=-hr;z<=hr;z++) if(x*x+z*z<=hr*hr) put(m,x,y,z, y===hy+1?'rosso':'nero');
+  return [...m.values()]; };
+const buildCactus = s => () => { const m=new Map(), r=2.2*s, H=Math.round(13*s);
+  const col=(cx,y0,y1,rr)=>{ const R=Math.ceil(rr); for(let y=y0;y<=y1;y++) for(let x=-R;x<=R;x++) for(let z=-R;z<=R;z++) if(x*x+z*z<=rr*rr) put(m,cx+x,y,z, ((Math.atan2(z,x)*3/Math.PI+6)|0)%2?'verde':'pino'); };
+  col(0,0,H,r);
+  const ax=Math.round(r+2.4*s), ar=1.5*s;
+  for(const sg of [-1,1]){ const ay=Math.round((sg<0?5:7)*s);
+    for(let x=Math.ceil(r);x<=ax;x++) for(let y=ay-Math.round(ar);y<=ay+Math.round(ar);y++) for(let z=-Math.round(ar);z<=Math.round(ar);z++) if((y-ay)**2+z*z<=ar*ar) put(m,sg*x,y,z,'verde');
+    col(sg*ax, ay, ay+Math.round(4*s), ar); }
+  for(let x=-1;x<=1;x++) for(let z=-1;z<=1;z++) put(m,x,H+1,z,'rosa'); put(m,0,H+2,0,'giallo');
+  const pr=r+1.6*s, P=Math.ceil(pr);
+  for(let y=-Math.round(4*s);y<0;y++){ const rr=pr*(1-(-y)/(9*s)); for(let x=-P;x<=P;x++) for(let z=-P;z<=P;z++) if(x*x+z*z<=rr*rr) put(m,x,y,z, y===-1?'marrone':'arancio'); }
+  return [...m.values()]; };
+const buildIceCream = s => () => { const m=new Map(), L=Math.round(10*s), R=3.6*s;
+  for(let y=0;y<=L;y++){ const rr=R*y/L; const B=Math.ceil(rr); for(let x=-B;x<=B;x++) for(let z=-B;z<=B;z++) if(x*x+z*z<=rr*rr) put(m,x,y,z, ((x+y+z)%3+3)%3===0?'marrone':'pasta'); }
+  const scoops=[['rosa',L+Math.round(2.2*s),4*s],['marrone',L+Math.round(6.6*s),3.5*s],['verde',L+Math.round(10.4*s),3*s]];
+  for(const [c,cy,r] of scoops){ const B=Math.ceil(r); for(let x=-B;x<=B;x++) for(let y=-B;y<=B;y++) for(let z=-B;z<=B;z++) if(x*x+y*y+z*z<=r*r) put(m,x,cy+y,z,c); }
+  const top=L+Math.round(10.4*s)+Math.ceil(3*s); put(m,0,top,0,'rosso'); put(m,0,top+1,0,'rosso');
+  for(const c of m.values()) if(c.c!=='pasta' && c.c!=='marrone' && !m.has(K(c.x,c.y+1,c.z)) && hash(c.x,c.y,c.z)%7===0) c.c=['giallo','azzurro','bianco'][hash(c.z,c.y,c.x)%3];
+  return [...m.values()]; };
+const buildGlobe = s => () => { const R=6.5*s, m=ellipsoid(R,R,R);
+  const d=surfaceDepth(m), sh=Math.max(1,Math.round(1.5*s));
+  for(const [k,c] of m){ const dd=d.get(k);
+    if(dd<sh){ const land = hash(Math.floor((c.x+50)/(2.2*s)),Math.floor((c.y+50)/(2.2*s)),Math.floor((c.z+50)/(2.2*s)))%3===0; c.c = Math.abs(c.y)>R*0.8 ? 'bianco' : land ? 'verde' : 'blu'; }
+    else c.c = ['arancio','giallo','rosso'][Math.floor((dd-sh)/Math.max(1,Math.round(1.6*s)))%3]; }
+  return [...m.values()]; };
+const buildStar = s => () => { const m=new Map(), Ro=8*s, Ri=3.4*s, T=Math.max(2,Math.round(2.6*s)), B=Math.ceil(Ro);
+  const inside=(x,y)=>{ const a=Math.atan2(y,x)+Math.PI/2, r=Math.hypot(x,y), seg=Math.PI/5; let t=((a%(2*seg))+2*seg)%(2*seg); t=Math.abs(t-seg)/seg; return r <= Ri + (Ro-Ri)*Math.pow(1-t,1.3); };
+  for(let x=-B;x<=B;x++) for(let y=-B;y<=B;y++) if(inside(x,y)){ const th=Math.round(T*(1-0.5*Math.hypot(x,y)/Ro)); for(let z=-th;z<=th;z++) put(m,x,y,z,''); }
+  const d=surfaceDepth(m); for(const [k,c] of m) c.c = d.get(k)<1 ? 'giallo' : ['arancio','rosso','rosa'][(d.get(k)-1)%3];
+  return [...m.values()]; };
+const buildCake = s => () => { const m=new Map(), tiers=[[7*s,0,3*s],[5*s,0,2.6*s],[3.2*s,0,2.2*s]]; let y0=0;
+  tiers.forEach(([r,_,h],ti)=>{ const H=Math.round(h), B=Math.ceil(r);
+    for(let y=y0;y<y0+H;y++) for(let x=-B;x<=B;x++) for(let z=-B;z<=B;z++) if(x*x+z*z<=r*r){ const top=y===y0+H-1; put(m,x,y,z, top?'bianco':((y-y0)%2?'rosa':'marrone')); }
+    y0+=H; });
+  for(const c of m.values()) if(c.c==='bianco' && !m.has(K(c.x,c.y+1,c.z)) && hash(c.x,c.y,c.z)%5===0) c.c='rosso';
+  for(const [x,z] of [[0,0],[-1,1],[1,-1]]){ for(let k=0;k<Math.max(2,Math.round(2*s));k++) put(m,x,y0+k,z,'azzurro'); put(m,x,y0+Math.max(2,Math.round(2*s)),z,'giallo'); }
+  return [...m.values()]; };
+
+/* ---------- Livelli: 12 disegnati a mano, poi generati in ordine di difficoltà ---------- */
+const HAND_LEVELS = [
+  {name:'Uovo',             build:buildEgg(1),          sizes:[20,30,40],             link:0,    groups:[2]},
+  {name:'Cuore',            build:buildHeart(6),        sizes:[20,30,40,50],          link:0,    groups:[2]},
+  {name:'Fungo',            build:buildMushroom(1),     sizes:[30,40,50],             link:0.15, groups:[2]},
+  {name:'Mostro',           build:buildMonster(1),      sizes:[30,40,50,60,70,80],    link:0.22, groups:[2]},
+  {name:'Ciambella',        build:buildDonut(1),        sizes:[30,40,50,60],          link:0.25, groups:[2]},
+  {name:'Casetta',          build:buildHouse(1),        sizes:[30,40,50,60,70],       link:0.28, groups:[2,3]},
+  {name:'Albero di Natale', build:buildTree(1.5),       sizes:[30,40,50,60,70],       link:0.3,  groups:[2,3]},
+  {name:'Razzo',            build:buildRocket(1.6),     sizes:[40,50,60,70,80],       link:0.3,  groups:[2,2,3]},
+  {name:'Cubo arcobaleno',  build:buildCube(5),         sizes:[40,50,60,70,80],       link:0.32, groups:[2,2,3]},
+  {name:'Saturno',          build:buildSaturn(1.3),     sizes:[40,50,60,70,80],       link:0.35, groups:[2,3]},
+  {name:'Mostro gigante',   build:buildMonster(1.4),    sizes:[50,60,70,80],          link:0.4,  groups:[2,3,3]},
+  {name:'Uovo gigante',     build:buildEgg(1.6),        sizes:[60,70,80],             link:0.4,  groups:[2,3,3]},
 ];
+// forme: [nome, costruttore, scala minima, scala massima]
+const SHAPES = [
+  ['Piramide',  buildPyramid,  1.0, 1.6],  ['Diamante', buildGem,      0.92, 1.7], ['Pupazzo di neve', buildSnowman, 0.9, 1.5],
+  ['Cactus',    buildCactus,   1.15, 1.9], ['Gelato',   buildIceCream, 1.05, 1.7], ['Mappamondo', buildGlobe,     0.85, 1.4],
+  ['Stella',    buildStar,     1.1, 1.8],  ['Torta',    buildCake,     1.0, 1.55],
+  ['Uovo',      buildEgg,      1.0, 1.6],  ['Cuore',    s=>buildHeart(6*s), 1.0, 1.7], ['Fungo', buildMushroom, 1.05, 1.75],
+  ['Mostro',    buildMonster,  0.9, 1.45], ['Ciambella', buildDonut,   0.95, 1.5], ['Casetta', buildHouse,   0.95, 1.6],
+  ['Albero',    buildTree,     1.3, 2.1],  ['Razzo',    buildRocket,   1.4, 2.2],  ['Cubo arcobaleno', s=>buildCube(Math.round(5*s)), 0.85, 1.45],
+  ['Saturno',   buildSaturn,   1.0, 1.65],
+];
+// varianti di colore: sostituiscono i colori senza cambiare la forma
+const VARIANTS = [
+  [['',''], null],
+  [[' notturno',' notturna'], {lilla:'blu', rosa:'viola', giallo:'azzurro', arancio:'blu', pasta:'lilla', rosso:'viola', verde:'azzurro'}],
+  [[' di fuoco',' di fuoco'], {lilla:'arancio', azzurro:'giallo', verde:'arancio', blu:'rosso', viola:'rosso', bianco:'giallo', pino:'marrone'}],
+  [[' tropicale',' tropicale'], {lilla:'verde', viola:'pino', rosa:'giallo', bianco:'azzurro', pasta:'giallo', marrone:'pino'}],
+  [[' pastello',' pastello'], {viola:'lilla', rosso:'rosa', blu:'azzurro', arancio:'pasta', pino:'verde', nero:'viola', marrone:'pasta'}],
+  [[' ghiacciato',' ghiacciata'], {verde:'azzurro', pino:'blu', giallo:'bianco', arancio:'azzurro', rosso:'blu', marrone:'viola', pasta:'bianco'}],
+];
+const ROMAN = ['',' II',' III',' IV',' V',' VI',' VII',' VIII',' IX',' X'], usedNames = {}, FEMININE = new Set(['Piramide','Stella','Torta','Ciambella','Casetta']);
+const TOTAL_LEVELS = 200, MAX_CUBES = 3300;
+function rng(seed){ return ()=>{ seed=(seed+0x6D2B79F5)|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function genLevel(n){            // n = indice del livello (da 12 in su)
+  const R = rng(n*7919+13), p = (n-12)/(TOTAL_LEVELS-13);
+  const order = Math.floor((n-12)/SHAPES.length), shapeIdx = ((n-12)*7 + order*3) % SHAPES.length;
+  const [name, builder, sMin, sMax] = SHAPES[shapeIdx];
+  const boss = (n+1)%10===0;
+  const scale = boss ? sMax : sMin + (sMax-sMin)*Math.min(1, p*1.25)*(0.75+0.25*R());
+  const [vNames, vMap] = VARIANTS[(order*5 + shapeIdx*2 + (boss?3:0)) % VARIANTS.length];
+  const vName = vNames[FEMININE.has(name)?1:0], base = name + (boss ? ' gigante' : '') + vName, k = usedNames[base] = (usedNames[base]||0) + 1;
+  const title = base + (k>1 ? (ROMAN[k-1]||' '+k) : '');
+  const lo = Math.min(60, 30 + Math.round(p*30)), sizes = [];
+  for(let v=lo; v<=80; v+=10) sizes.push(v);
+  const link = Math.min(0.6, 0.3 + p*0.3 + (boss?0.05:0));
+  const groups = p<0.25 ? [2,2,3] : p<0.6 ? [2,3,3] : [3,3,2,3];
+  const build = () => {
+    let s = scale, list;
+    for(let tries=0; tries<8; tries++){ list = builder(s)(); if(list.length<=MAX_CUBES) break; s *= 0.92; }
+    if(vMap) for(const c of list) if(vMap[c.c]) c.c = vMap[c.c];
+    return list;
+  };
+  return {name:title, build, sizes, link, groups};
+}
+const LEVELS = HAND_LEVELS.slice();
+HAND_LEVELS.forEach(L=>usedNames[L.name]=1);
+for(let n=HAND_LEVELS.length; n<TOTAL_LEVELS; n++) LEVELS.push(genLevel(n));
 const pick = a => a[Math.floor(Math.random()*a.length)];
 const shuffle = a => { for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 
@@ -187,6 +294,7 @@ function label(wm, hm, px=256){
   return mesh;
 }
 function rrect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function fitFont(g, text, px, maxW, fam, pre=""){ let f=px; g.font=`${pre}${f}px ${fam}`; while(f>10 && g.measureText(text).width>maxW){ f-=1; g.font=`${pre}${f}px ${fam}`; } }
 const FONT = '"Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif';
 
 /* ================= Interfaccia 3D: titolo, cannoni, griglia, pulsanti ================= */
@@ -399,15 +507,16 @@ function clearPath(px,py,pz,dx,dy,dz){
 let msgUntil = 0;
 function showMsg(title, sub, secs){
   msgPanel.userData.draw((g,W,H)=>{ g.fillStyle='rgba(28,32,70,.88)'; rrect(g,6,6,W-12,H-12,36); g.fill();
-    g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.font=`${Math.round(H*0.2)}px ${FONT}`; g.fillText(title,W/2,H*(sub?0.38:0.5));
-    if(sub){ g.fillStyle='#c9cfee'; g.font=`bold ${Math.round(H*0.1)}px Nunito, system-ui, sans-serif`; g.fillText(sub,W/2,H*0.66); } });
+    g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; fitFont(g, title, Math.round(H*0.2), W-50, FONT); g.fillText(title,W/2,H*(sub?0.38:0.5));
+    if(sub){ g.fillStyle='#c9cfee'; fitFont(g, sub, Math.round(H*0.1), W-50, 'Nunito, system-ui, sans-serif', 'bold '); g.fillText(sub,W/2,H*0.66); } });
   msgPanel.visible = true; msgUntil = secs ? performance.now()+secs*1000 : Infinity;
 }
 function drawHud(){
   const done = S.total - S.left;
   hud.userData.draw((g,W,H)=>{ g.fillStyle='rgba(28,32,70,.8)'; rrect(g,4,4,W-8,H-8,40); g.fill();
-    g.fillStyle='#fff'; g.font=`${Math.round(H*0.32)}px ${FONT}`; g.textAlign='left'; g.textBaseline='middle';
-    g.fillText('Livello '+(levelIndex+1)+' · '+LEVELS[levelIndex].name, 30, H*0.38);
+    g.fillStyle='#fff'; g.textAlign='left'; g.textBaseline='middle';
+    const t = 'Livello '+(levelIndex+1)+' · '+LEVELS[levelIndex].name; fitFont(g, t, Math.round(H*0.32), W*0.68, FONT);
+    g.fillText(t, 30, H*0.38);
     g.fillStyle='#3d4566'; rrect(g,30,H*0.64,W-60,H*0.14,H*0.07); g.fill();
     g.fillStyle='#ffd25a'; rrect(g,30,H*0.64,Math.max(H*0.14,(W-60)*done/S.total),H*0.14,H*0.07); g.fill();
     g.textAlign='right'; g.fillStyle='#c9cfee'; g.font=`${Math.round(H*0.24)}px ${FONT}`; g.fillText(S.left+' cubi', W-30, H*0.38); });
