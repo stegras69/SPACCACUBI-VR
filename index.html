@@ -4,11 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Spaccacubi VR</title>
+<meta name="theme-color" content="#1b2140">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
 <style>
   html,body{margin:0;height:100%;background:#1b2140;color:#fff;font-family:'Nunito',system-ui,sans-serif;overflow:hidden}
   canvas{display:block;touch-action:none}
-  #ui{position:fixed;left:0;right:0;bottom:0;padding:16px max(16px,env(safe-area-inset-left)) calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(transparent,rgba(10,12,30,.85) 40%)}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:16px max(16px,env(safe-area-inset-left)) calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(transparent,rgba(10,12,30,.85) 40%);pointer-events:none}
+  #ui button,#ui a{pointer-events:auto}
+  #ui.mini{top:0;bottom:auto;padding:calc(8px + env(safe-area-inset-top)) 16px 10px;gap:6px;background:linear-gradient(rgba(10,12,30,.85) 60%,transparent)}
+  #ui.mini h1,#ui.mini .row{display:none}
+  #ui a{color:#ffd25a;font-weight:800}
   h1{font-family:'Lilita One',system-ui,sans-serif;font-weight:400;font-size:2rem;margin:0;letter-spacing:.03em}
   p{margin:0;color:#c9cfee;font-weight:700;text-align:center;max-width:34em;line-height:1.4}
   .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -731,11 +739,15 @@ renderer.domElement.addEventListener('pointerup', stopDrag); renderer.domElement
 
 /* ================= Ingresso in VR / realtà mista ================= */
 const bVR = document.getElementById('b-vr'), bAR = document.getElementById('b-ar'), msg = document.getElementById('msg');
+function noHeadset(){
+  document.getElementById('ui').classList.add('mini');
+  msg.innerHTML = 'Questa è la versione per visore. Sul telefono gioca alla <a href="telefono/">versione per telefono</a>.';
+}
 async function setup(){
-  if(!navigator.xr){ msg.textContent = 'Questo browser non supporta la realtà virtuale. Aprilo nel browser del Meta Quest; qui puoi provarlo trascinando e toccando.'; return; }
+  if(!navigator.xr){ noHeadset(); return; }
   try{ bVR.disabled = !(await navigator.xr.isSessionSupported('immersive-vr')); }catch(e){}
   try{ bAR.disabled = !(await navigator.xr.isSessionSupported('immersive-ar')); }catch(e){}
-  if(bVR.disabled && bAR.disabled) msg.textContent = 'Visore non trovato. Aprilo nel browser del Meta Quest; qui puoi provarlo trascinando e toccando.';
+  if(bVR.disabled && bAR.disabled) noHeadset();
 }
 async function enter(mode){
   initAudio(); if(actx && actx.state==='suspended') actx.resume();
@@ -753,6 +765,7 @@ async function enter(mode){
 bVR.addEventListener('click', ()=>enter('immersive-vr'));
 bAR.addEventListener('click', ()=>enter('immersive-ar'));
 setup();
+if('serviceWorker' in navigator) addEventListener('load', ()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 /* ================= Ciclo principale ================= */
 let last = performance.now(), idle = 0, hudT = 0;
