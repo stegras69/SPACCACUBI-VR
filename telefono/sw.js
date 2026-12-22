@@ -1,5 +1,5 @@
 // Salva il gioco al primo avvio, così poi funziona anche senza internet.
-const CACHE = 'spaccacubi-telefono-v2';
+const CACHE = 'spaccacubi-telefono-v3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', '../icon-180.png', '../icon-192.png', '../icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });

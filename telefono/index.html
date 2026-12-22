@@ -218,17 +218,16 @@ const LEVELS = Array.from({length:TOTAL_LEVELS}, (_,n)=>{
   const R = rng(n*7919+13), p = n/(TOTAL_LEVELS-1), round = Math.floor(n/CHARS.length), ch = CHARS[(n + round*11)%CHARS.length];
   const boss = (n+1)%10===0, [vn,vmap] = VARIANTS[round%VARIANTS.length];
   const base = ch[0] + (boss?' gigante':'') + vn[ch[4]], k = usedNames[base] = (usedNames[base]||0)+1;
-  const layers = Math.min(5, 3 + Math.floor(n/18)) + (boss?1:0);
-  const radius = Math.min(24, 17 + n*.11 + (boss?2:0));
+  const radius = Math.min(21, 15 + n*.06 + (boss?1:0));
   // strati nascosti: scelti in modo da non superare 7 colori in tutto
   const vm = c => (vmap&&vmap[c])||c, cols = new Set(ch[2].c.map(vm)), inner = [];
   const round3d = ch[1]==='sfera'||ch[1]==='uovo'||ch[1]==='cubo';
   let pool = (round3d&&n>2 ? INNER_FACE.concat(INNER_PAT) : INNER_PAT).filter(s=>SKIN[s]!==ch[2]);
   if(ch[0]==='Anguria') { inner.push('polpa'); SKIN.polpa.c.forEach(c=>cols.add(vm(c))); }
-  const want = layers>=5?3:layers>=3?2:1;
+  const want = n<10?2:n<40?3:4;
   while(inner.length<want && pool.length){ const ov = s => SKIN[s].c.filter(c=>cols.has(vm(c))).length; pool.sort((a,b)=>ov(a)-ov(b)); const s = pool.splice(Math.floor(R()*Math.min(n<15?pool.length:4,pool.length)),1)[0], u = new Set([...cols, ...SKIN[s].c.map(vm)]); if(u.size<=(n<15?7:n<60?8:9)){ inner.push(s); u.forEach(c=>cols.add(c)); } }
-  const lo = Math.round(110 + 130*Math.min(1,n/40)), hi = lo + 60 + Math.round(100*Math.min(1,n/40));
-  return { name: base + (k>1?(ROMAN[k-1]||' '+k):''), ch, vm, inner, layers, radius, ammo:[lo,hi], jitter: .75 + (n<15?0:1.5+11*Math.pow(p,.7)), link: n<4?0:Math.min(.5,.12+p*.4+(boss?.05:0)), groups: p<.3?[2]:[2,2,3], theme: Math.floor(n/5)%5 };
+  const lo = Math.round(150 + 130*Math.min(1,n/40)), hi = lo + 60 + Math.round(100*Math.min(1,n/40));
+  return { name: base + (k>1?(ROMAN[k-1]||' '+k):''), ch, vm, inner, radius, ammo:[lo,hi], jitter: n<15 ? .2 : .6 + 9*Math.pow(p,.8), link: n<4?0:Math.min(.5,.12+p*.4+(boss?.05:0)), groups: p<.3?[2]:[2,2,3], theme: Math.floor(n/5)%5 };
 });
 
 /* Costruisce i cubetti su una griglia numerica (niente testi come chiavi: servono decine di migliaia di celle) */
@@ -245,15 +244,15 @@ function buildLevel(L){
   for(let id=0;id<tag.length;id++) if(tag[id]){ for(const d of N6) if(!tag[id+d]){ dep[id]=1; cur.push(id); break; } }
   for(let n=2;cur.length;n++){ const nx=[]; for(const id of cur) for(const d of N6){ const q=id+d; if(tag[q]&&!dep[q]){ dep[q]=n; nx.push(q); } } cur=nx; }
   const X=[],Y=[],Z=[],C=[],D=[], nIn=L.inner.length, outer = 1;
-  const perSkin = Math.max(1,(L.layers-outer)/Math.max(1,nIn));
+  let deep=1; for(const v of dep) if(v>deep) deep=v;
+  const perSkin = Math.max(1,(deep-outer)*.8/nIn);          // gli strati interni si dividono lo spessore
   for(let id=0;id<tag.length;id++){ if(!tag[id]) continue;
     const k=Math.floor(id/W2), j=Math.floor((id-k*W2)/W), i=id-k*W2-j*W, d=dep[id]-1; let c;
     if(tag[id]!==255) c=tag[id];
     else { const x=(i-G)/R,y=(j-G)/R,z=(k-G)/R,l=Math.hypot(x,y,z)||1;
       if(d<outer) c=CI[L.vm(own?skin.f(x,y,z):skin.f(x/l,y/l,z/l))];
-      else if(d<L.layers) c=CI[L.vm(SKIN[L.inner[Math.min(nIn-1,Math.floor((d-outer)/perSkin))]].f(x/l,y/l,z/l))];
-      else c=0; }                                   // 0 = nucleo
-    X.push(i-G);Y.push(j-G);Z.push(k-G);C.push(c);D.push(Math.min(d,L.layers)); grid[id]=X.length; }
+      else c=CI[L.vm(SKIN[L.inner[Math.min(nIn-1,Math.floor((d-outer)/perSkin))]].f(x/l,y/l,z/l))]; }   // pieno fino al centro
+    X.push(i-G);Y.push(j-G);Z.push(k-G);C.push(c);D.push(d); grid[id]=X.length; }
   // colori con pochissimi cubi: confluiscono nel più comune
   const cnt=[]; C.forEach(c=>cnt[c]=(cnt[c]||0)+1); let top=1; for(let c=1;c<cnt.length;c++) if((cnt[c]||0)>(cnt[top]||0)) top=c;
   for(let q=0;q<C.length;q++) if(C[q]&&cnt[C[q]]<15) C[q]=top;
@@ -316,7 +315,7 @@ function drawScene(cv, theme){
   const v=g.createRadialGradient(cx,h*.36,U*.35,cx,h*.4,Math.max(w,h)*.75); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.5)'); g.fillStyle=v; g.fillRect(0,0,w,h);
 }
 
-const BASE_SLOTS=5, COLS=5, ROWS=3, FIRE_GAP=.026, FLIGHT=.5, SPIN=.34;
+const BASE_SLOTS=5, COLS=5, ROWS=3, FIRE_GAP=.022, FLIGHT=.5, SPIN=.34;
 const $=id=>document.getElementById(id), AX_X=new THREE.Vector3(1,0,0), AX_Y=new THREE.Vector3(0,1,0), FWD=new THREE.Vector3(0,0,1);
 const LOCK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -357,7 +356,7 @@ function startLevel(i){
   const L=LEVELS[i], B=buildLevel(L), n=B.n;
   let total=0, a=[1e9,-1e9,1e9,-1e9]; for(let q=0;q<n;q++){ if(B.C[q]) total++; a[0]=Math.min(a[0],B.Y[q]); a[1]=Math.max(a[1],B.Y[q]); a[2]=Math.min(a[2],-Math.hypot(B.X[q],B.Z[q])); }
   const cy=(a[0]+a[1])/2;
-  let cap=0; for(let q=0;q<n;q++) if(B.C[q]||B.D[q]<=L.layers+1) cap++;
+  const cap=n;
   const mesh=new THREE.InstancedMesh(boxGeo,cubeMat,cap+8); mesh.frustumCulled=false; mesh.count=0; mesh.instanceColor=new THREE.BufferAttribute(new Float32Array((cap+8)*3),3); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage); objG.add(mesh);
   S={...B,L,mesh,cy,total,left:total,inst:new Int32Array(n).fill(-1),order:[],live:new Uint8Array(n).fill(1),lo:0,hi:-1,
      rad:Math.max((a[1]-a[0])/2,-a[2])+1, slotCount:BASE_SLOTS, slots:new Array(BASE_SLOTS).fill(null), groups:new Map(), columns:null, vis:[], visT:0, haloT:0,
@@ -515,7 +514,6 @@ function destroy(q){
   for(const d of S.N6){ const o=S.grid[p+d]; if(o) show(o-1); }
   S.left--; shard(V2,S.C[q],20,.8); if(Math.random()<.5) shard(V2,S.C[q],26,.5); snd('pop');
 }
-function burstCore(){ for(let k=0;k<S.order.length;k+=Math.max(1,Math.ceil(S.order.length/500))){ cubeW(S.order[k],V2); shard(V2,1+k%CK.length,46,1.5); } S.mesh.count=0; S.order=[]; }
 
 /* ---------- Fine partita ---------- */
 const canFire=cn=>S.order.some(q=>S.C[q]===cn.c&&S.live[q]===1);
@@ -565,7 +563,7 @@ function tick(dt){
   for(const f of S.fx){ M.compose(f.p,Q.setFromEuler(E.set(f.r,f.r*.7,0)),SC.setScalar(f.s*Math.min(1,f.l*2.6))); shardM.setMatrixAt(nf,M); shardM.setColorAt(nf++,RGB[f.c]); }
   shardM.count=nf; shardM.instanceMatrix.needsUpdate=shardM.instanceColor.needsUpdate=true;
   if(S.left!==before) hud(); flushMesh(); if((S.haloT-=dt)<=0){ makeHalo(); S.haloT=.4; }
-  if(!S.over){ if(!S.left&&!S.won){ S.won=true; S.quiet=0; burstCore(); const c=S; setTimeout(()=>{ if(c===S&&!S.over) endGame(true); },1000); } if((S.loseT-=dt)<=0){ checkLose(); S.loseT=.4; } }
+  if(!S.over){ if(!S.left&&!S.won){ S.won=true; S.quiet=0; const c=S; setTimeout(()=>{ if(c===S&&!S.over) endGame(true); },900); } if((S.loseT-=dt)<=0){ checkLose(); S.loseT=.4; } }
 }
 let last=0; function loop(now){ const dt=Math.min(.05,(now-last)/1000||0); last=now; tick(dt); renderer.render(scene,camera); requestAnimationFrame(loop); }
 startLevel(levelIndex);
